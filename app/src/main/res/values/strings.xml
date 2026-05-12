@@ -1,4 +1,15 @@
 <resources>
     <string name="app_name">My Weather App</string>
-
+    <string name="city_input_placeholder">Введите город, например: Kazan</string>
+    <string name="get_weather_button">Узнать погоду</string>
+    <string name="humidity_label">Влажность</string>
+    <string name="wind_label">Ветер</string>
+    <string name="wind_unit">м/с</string>
+    <string name="error_no_internet">Нет интернета. Проверьте соединение.</string>
+    <string name="error_city_not_found">Город не найден. Проверьте название.</string>
+    <string name="error_unauthorized">Ошибка 401: Неверный API-ключ или он еще не активирован.</string>
+    <string name="error_emulated">Ошибка сервера (эмуляция 404 для задания).</string>
+    <string name="error_generic">Произошла непредвиденная ошибка.</string>
+    <string name="message_from_cache">Данные из кэша</string>
+    <string name="message_from_server">Данные с сервера</string>
 </resources>

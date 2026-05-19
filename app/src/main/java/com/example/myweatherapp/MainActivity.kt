@@ -1,63 +1,73 @@
 package com.example.myweatherapp
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.CreationExtras
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.createSavedStateHandle
-import androidx.room.Room
-import com.example.myweatherapp.data.local.WeatherDatabase
-import com.example.myweatherapp.data.repository.WeatherRepositoryImpl
-import com.example.myweatherapp.network.WeatherApi
-import com.example.myweatherapp.presentation.WeatherScreen
-import com.example.myweatherapp.presentation.WeatherViewModel
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.navigation.compose.rememberNavController
+import com.example.myweatherapp.navigation.AppNavGraph
+import com.example.myweatherapp.onboarding.AppInfoDialog
+import com.example.myweatherapp.onboarding.FirstLaunchInfoManager
 import com.example.myweatherapp.ui.theme.MyWeatherAppTheme
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import kotlinx.serialization.json.Json
-import okhttp3.MediaType.Companion.toMediaType
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import com.example.myweatherapp.analytics.AnalyticsLogger
+import android.util.Log
+import com.google.firebase.messaging.FirebaseMessaging
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var analyticsLogger: AnalyticsLogger
+
+    @Inject
+    lateinit var firstLaunchInfoManager: FirstLaunchInfoManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-
-        val db = Room.databaseBuilder(
-            applicationContext,
-            WeatherDatabase::class.java, "weather-db"
-        ).build()
-
-        val json = Json { 
-            ignoreUnknownKeys = true 
-            isLenient = true
-            encodeDefaults = true
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            Log.d("FCM_TOKEN", token)
         }
-        
-        val retrofit = Retrofit.Builder()
-            .baseUrl(WeatherApi.BASE_URL)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-        val api = retrofit.create(WeatherApi::class.java)
-
-        // Используем реализацию репозитория
-        val repository = WeatherRepositoryImpl(api, db.weatherDao(), "639ae6b778028d5f162faa28ea171c5c")
+        enableEdgeToEdge()
 
         setContent {
             MyWeatherAppTheme {
-                val viewModel: WeatherViewModel = viewModel(
-                    factory = object : ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
-                            val savedStateHandle = extras.createSavedStateHandle()
-                            return WeatherViewModel(repository, savedStateHandle) as T
-                        }
+                val navController = rememberNavController()
+                val showOnboarding by firstLaunchInfoManager.shouldShowOnboarding().collectAsState(initial = false)
+
+                LaunchedEffect(showOnboarding) {
+                    if (showOnboarding) {
+                        analyticsLogger.logEvent("app_info_shown")
                     }
-                )
-                WeatherScreen(viewModel = viewModel)
+                }
+                // Request notification permission for Android 13+
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { _ -> }
+
+                LaunchedEffect(Unit) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+
+                if (showOnboarding) {
+                    AppInfoDialog(
+                        onDismiss = {
+                            analyticsLogger.logEvent("app_info_close_clicked")
+                            firstLaunchInfoManager.markOnboardingAsSeen()
+                        }
+                    )
+                }
+                AppNavGraph(navController = navController)
             }
         }
     }

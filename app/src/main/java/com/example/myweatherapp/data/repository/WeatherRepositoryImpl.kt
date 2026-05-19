@@ -7,21 +7,23 @@ import com.example.myweatherapp.domain.repository.WeatherRepository
 import com.example.myweatherapp.domain.repository.WeatherResult
 import com.example.myweatherapp.network.WeatherApi
 import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Named
+import javax.inject.Singleton
 
-class WeatherRepositoryImpl(
+@Singleton
+class WeatherRepositoryImpl @Inject constructor(
     private val api: WeatherApi,
     private val dao: WeatherDao,
-    private val apiKey: String
+    @Named("api_key") private val apiKey: String
 ) : WeatherRepository {
-    private val TTL_MILLIS = 60 * 1000L
-    private var requestCount = 0
+    
+    companion object {
+        private const val TTL_MILLIS = 60 * 1000L
+    }
 
     override suspend fun getWeather(cityName: String): WeatherResult {
         val normalizedCityName = cityName.trim().lowercase()
-        requestCount++
-        if (requestCount % 3 == 0) {
-            return WeatherResult.Error(WeatherError.EmulatedError)
-        }
 
         val cachedWeather = dao.getWeather(normalizedCityName)
         val currentTime = System.currentTimeMillis()
@@ -56,5 +58,9 @@ class WeatherRepositoryImpl(
                 else -> WeatherResult.Error(WeatherError.Unknown(e.localizedMessage))
             }
         }
+    }
+
+    override suspend fun getCachedWeather(cityName: String): WeatherEntity? {
+        return dao.getWeather(cityName.trim().lowercase())
     }
 }

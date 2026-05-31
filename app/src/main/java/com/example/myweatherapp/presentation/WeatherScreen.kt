@@ -1,5 +1,6 @@
 package com.example.myweatherapp.presentation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -14,15 +15,24 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.myweatherapp.BuildConfig
 import com.example.myweatherapp.R
 import com.example.myweatherapp.data.local.WeatherEntity
 
 @Composable
-fun WeatherScreen(viewModel: WeatherViewModel) {
+fun WeatherScreen(
+    onWeatherClick: () -> Unit,
+    viewModel: WeatherViewModel = hiltViewModel()
+) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        viewModel.logScreenOpened()
+    }
 
     LaunchedEffect(uiState.messageResId) {
         uiState.messageResId?.let { resId ->
@@ -87,22 +97,88 @@ fun WeatherScreen(viewModel: WeatherViewModel) {
             }
 
             uiState.weatherData?.let { weather ->
-                WeatherCard(weather)
+                WeatherCard(
+                    weather = weather,
+                    onClick = {
+                        viewModel.onWeatherCardClick(weather.cityName)
+                        onWeatherClick()
+                    }
+                )
+            }
+
+            if (BuildConfig.DEBUG) {
+                Spacer(modifier = Modifier.height(32.dp))
+                HorizontalDivider()
+                Text(
+                    text = stringResource(R.string.debug_panel_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                
+                Button(
+                    onClick = { viewModel.testCrash() },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.debug_test_crash))
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val promoText = stringResource(R.string.debug_promo)
+                    val authText = stringResource(R.string.debug_auth)
+                    val weatherText = stringResource(R.string.debug_weather)
+
+                    val promoTitle = stringResource(R.string.debug_notification_title, promoText)
+                    val promoMessage = stringResource(R.string.debug_notification_message, promoText)
+
+                    val authTitle = stringResource(R.string.debug_notification_title, authText)
+                    val authMessage = stringResource(R.string.debug_notification_message, authText)
+
+                    val weatherTitle = stringResource(R.string.debug_notification_title, weatherText)
+                    val weatherMessage = stringResource(R.string.debug_notification_message, weatherText)
+                    Button(
+                        onClick = { viewModel.simulatePush("promo", promoTitle, promoMessage) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(promoText)
+                    }
+
+                    Button(
+                        onClick = { viewModel.simulatePush("auth", authTitle, authMessage) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(authText)
+                    }
+
+                    Button(
+                        onClick = { viewModel.simulatePush("weather", weatherTitle, weatherMessage) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(weatherText)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun WeatherCard(weather: WeatherEntity) {
+fun WeatherCard(
+    weather: WeatherEntity,
+    onClick: () -> Unit
+) {
     Card(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = weather.cityName, style = MaterialTheme.typography.headlineLarge)
+            Text(text = weather.cityName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.headlineLarge)
             Text(text = "${weather.temp.toInt()}°C", style = MaterialTheme.typography.displayLarge)
             Text(text = weather.description, style = MaterialTheme.typography.bodyLarge)
             

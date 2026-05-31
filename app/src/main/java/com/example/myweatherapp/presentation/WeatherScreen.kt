@@ -20,6 +20,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myweatherapp.BuildConfig
 import com.example.myweatherapp.R
 import com.example.myweatherapp.data.local.WeatherEntity
+import com.example.myweatherapp.presentation.components.StepCircleChart
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun WeatherScreen(
@@ -111,6 +113,31 @@ fun WeatherScreen(
                     weather = weather,
                     onClick = { onCardClick(weather.cityName) }
                 )
+
+                Spacer(modifier = Modifier.height(32.dp))
+                Text(
+                    text = "Статистика по секторам",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StepCircleChart(
+                        sectorCount = 6,
+                        colors = listOf(
+                            Color(0xFFF44336),
+                            Color(0xFF2196F3),
+                            Color(0xFF4CAF50),
+                            Color(0xFFFFEB3B),
+                            Color(0xFF9C27B0),
+                            Color(0xFF00BCD4)
+                        ),
+                        modifier = Modifier.size(280.dp)
+                    )
+                }
             }
 
             if (BuildConfig.DEBUG) {

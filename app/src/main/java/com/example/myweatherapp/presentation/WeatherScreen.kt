@@ -16,16 +16,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myweatherapp.BuildConfig
 import com.example.myweatherapp.R
 import com.example.myweatherapp.data.local.WeatherEntity
+import com.example.myweatherapp.presentation.components.StepCircleChart
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun WeatherScreen(
     onWeatherClick: () -> Unit,
     viewModel: WeatherViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
@@ -54,28 +57,30 @@ fun WeatherScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val onCityNameChange = remember(viewModel) { { name: String -> viewModel.onCityNameChange(name) } }
+            val onSearch = remember(viewModel, focusManager) {
+                {
+                    viewModel.getWeather()
+                    focusManager.clearFocus()
+                }
+            }
+
             OutlinedTextField(
                 value = uiState.cityName,
-                onValueChange = { viewModel.onCityNameChange(it) },
+                onValueChange = onCityNameChange,
                 label = { Text(stringResource(id = R.string.city_input_placeholder)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(
-                    onSearch = {
-                        viewModel.getWeather()
-                        focusManager.clearFocus()
-                    }
+                    onSearch = { onSearch() }
                 )
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
-                onClick = { 
-                    viewModel.getWeather()
-                    focusManager.clearFocus() 
-                },
+                onClick = onSearch,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isLoading
             ) {
@@ -96,14 +101,43 @@ fun WeatherScreen(
                 )
             }
 
+            val onCardClick = remember(viewModel, onWeatherClick) {
+                { cityName: String ->
+                    viewModel.onWeatherCardClick(cityName)
+                    onWeatherClick()
+                }
+            }
+
             uiState.weatherData?.let { weather ->
                 WeatherCard(
                     weather = weather,
-                    onClick = {
-                        viewModel.onWeatherCardClick(weather.cityName)
-                        onWeatherClick()
-                    }
+                    onClick = { onCardClick(weather.cityName) }
                 )
+
+                Spacer(modifier = Modifier.height(32.dp))
+                Text(
+                    text = "Статистика по секторам",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StepCircleChart(
+                        sectorCount = 6,
+                        colors = listOf(
+                            Color(0xFFF44336),
+                            Color(0xFF2196F3),
+                            Color(0xFF4CAF50),
+                            Color(0xFFFFEB3B),
+                            Color(0xFF9C27B0),
+                            Color(0xFF00BCD4)
+                        ),
+                        modifier = Modifier.size(280.dp)
+                    )
+                }
             }
 
             if (BuildConfig.DEBUG) {

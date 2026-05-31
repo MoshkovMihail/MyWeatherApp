@@ -1,11 +1,12 @@
 package com.example.myweatherapp.presentation
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.*
 import com.example.myweatherapp.R
 import com.example.myweatherapp.analytics.AnalyticsLogger
 import com.example.myweatherapp.data.local.WeatherEntity
 import com.example.myweatherapp.domain.repository.WeatherError
-import com.example.myweatherapp.domain.repository.WeatherRepository
+import com.example.myweatherapp.domain.usecase.GetWeatherUseCase
 import com.example.myweatherapp.domain.repository.WeatherResult
 import com.example.myweatherapp.push.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.example.myweatherapp.di.SelectedCityHolder
 
+@Immutable
 data class WeatherUiState(
     val cityName: String = "",
     val weatherData: WeatherEntity? = null,
@@ -24,7 +26,7 @@ data class WeatherUiState(
 
 @HiltViewModel
 class WeatherViewModel @Inject constructor(
-    private val repository: WeatherRepository,
+    private val getWeatherUseCase: GetWeatherUseCase,
     private val savedStateHandle: SavedStateHandle,
     val analyticsLogger: AnalyticsLogger,
     private val notificationHelper: NotificationHelper,
@@ -62,7 +64,7 @@ class WeatherViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorResId = null, messageResId = null) }
             
-            when (val result = repository.getWeather(city)) {
+            when (val result = getWeatherUseCase(city)) {
                 is WeatherResult.Success -> {
                     _uiState.update { 
                         it.copy(

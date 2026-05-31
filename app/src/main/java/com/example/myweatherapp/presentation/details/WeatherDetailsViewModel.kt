@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.myweatherapp.analytics.AnalyticsLogger
 import com.example.myweatherapp.data.local.WeatherEntity
-import com.example.myweatherapp.domain.repository.WeatherRepository
+import com.example.myweatherapp.domain.usecase.GetCachedWeatherUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +22,7 @@ data class WeatherDetailsUiState(
 
 @HiltViewModel
 class WeatherDetailsViewModel @Inject constructor(
-    private val repository: WeatherRepository,
+    private val getCachedWeatherUseCase: GetCachedWeatherUseCase,
     private val analyticsLogger: AnalyticsLogger,
     private val selectedCityHolder: SelectedCityHolder
 ) : ViewModel(){
@@ -42,7 +42,7 @@ class WeatherDetailsViewModel @Inject constructor(
     private fun loadWeatherDetails(cityName: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            val weather = repository.getCachedWeather(cityName)
+            val weather = getCachedWeatherUseCase(cityName)
             _uiState.update { it.copy(weatherData = weather, isLoading = false) }
         }
     }

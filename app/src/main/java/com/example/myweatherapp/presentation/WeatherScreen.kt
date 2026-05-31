@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myweatherapp.BuildConfig
 import com.example.myweatherapp.R
 import com.example.myweatherapp.data.local.WeatherEntity
@@ -25,7 +26,7 @@ fun WeatherScreen(
     onWeatherClick: () -> Unit,
     viewModel: WeatherViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
@@ -54,28 +55,30 @@ fun WeatherScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val onCityNameChange = remember(viewModel) { { name: String -> viewModel.onCityNameChange(name) } }
+            val onSearch = remember(viewModel, focusManager) {
+                {
+                    viewModel.getWeather()
+                    focusManager.clearFocus()
+                }
+            }
+
             OutlinedTextField(
                 value = uiState.cityName,
-                onValueChange = { viewModel.onCityNameChange(it) },
+                onValueChange = onCityNameChange,
                 label = { Text(stringResource(id = R.string.city_input_placeholder)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(
-                    onSearch = {
-                        viewModel.getWeather()
-                        focusManager.clearFocus()
-                    }
+                    onSearch = { onSearch() }
                 )
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Button(
-                onClick = { 
-                    viewModel.getWeather()
-                    focusManager.clearFocus() 
-                },
+                onClick = onSearch,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isLoading
             ) {
@@ -96,13 +99,17 @@ fun WeatherScreen(
                 )
             }
 
+            val onCardClick = remember(viewModel, onWeatherClick) {
+                { cityName: String ->
+                    viewModel.onWeatherCardClick(cityName)
+                    onWeatherClick()
+                }
+            }
+
             uiState.weatherData?.let { weather ->
                 WeatherCard(
                     weather = weather,
-                    onClick = {
-                        viewModel.onWeatherCardClick(weather.cityName)
-                        onWeatherClick()
-                    }
+                    onClick = { onCardClick(weather.cityName) }
                 )
             }
 

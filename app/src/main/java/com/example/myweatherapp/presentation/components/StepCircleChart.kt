@@ -53,8 +53,6 @@ fun StepCircleChart(
         result
     }
 
-    // Use a starting value of 1f in preview to ensure the chart is visible immediately.
-    // In actual app, it starts at 0f and animates to 1f.
     val animProgress = remember { Animatable(if (isPreview) 1f else 0f) }
     LaunchedEffect(sectorCount) {
         animProgress.animateTo(1f, tween(1000))
